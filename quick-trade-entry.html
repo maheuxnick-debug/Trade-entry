@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+<title>Quick Trade Entry</title>
+<style>
+  :root {
+    --bg: #0b0d10;
+    --panel: #14171b;
+    --panel-border: #232830;
+    --text: #e8eaed;
+    --text-dim: #8a9099;
+    --accent: #3ddc97;
+    --accent-dim: #2a9d6f;
+    --danger: #ff6b6b;
+    --warn: #f5c163;
+    --mono: 'SF Mono', 'Roboto Mono', Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    min-height: 100vh;
+  }
+  .wrap {
+    max-width: 480px;
+    margin: 0 auto;
+    padding: 24px 20px 40px;
+  }
+  header {
+    margin-bottom: 28px;
+  }
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    color: var(--accent);
+    text-transform: uppercase;
+    margin: 0 0 6px;
+  }
+  h1 {
+    font-size: 22px;
+    margin: 0 0 4px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+  .sub {
+    color: var(--text-dim);
+    font-size: 14px;
+    margin: 0;
+  }
+
+  .mic-stage {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 36px 0 28px;
+  }
+  .mic-btn {
+    width: 96px;
+    height: 96px;
+    border-radius: 50%;
+    border: none;
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    position: relative;
+    transition: transform 0.15s ease, background 0.2s ease;
+  }
+  .mic-btn:active { transform: scale(0.96); }
+  .mic-btn.listening {
+    background: var(--accent);
+    box-shadow: 0 0 0 0 rgba(61, 220, 151, 0.5);
+    animation: pulse 1.4s ease-out infinite;
+  }
+  @keyframes pulse {
+    0% { box-shadow: 0 0 0 0 rgba(61, 220, 151, 0.45); }
+    70% { box-shadow: 0 0 0 18px rgba(61, 220, 151, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(61, 220, 151, 0); }
+  }
+  .mic-btn svg { width: 36px; height: 36px; }
+  .mic-btn .icon-stroke { stroke: var(--text); fill: none; }
+  .mic-btn.listening .icon-stroke { stroke: var(--bg); }
+
+  .mic-label {
+    margin-top: 14px;
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--text-dim);
+    text-align: center;
+    min-height: 18px;
+  }
+  .mic-label.active { color: var(--accent); }
+
+  .transcript-box {
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 10px;
+    padding: 14px 16px;
+    margin-top: 8px;
+    min-height: 22px;
+    font-family: var(--mono);
+    font-size: 14px;
+    color: var(--text);
+    width: 100%;
+  }
+  .transcript-box:empty::before {
+    content: 'Tap the mic and say something like “Buy 25 AAPL at 102.56, stop 101.50”';
+    color: var(--text-dim);
+  }
+
+  .confirm-card {
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 14px;
+    padding: 20px;
+    margin-top: 20px;
+    display: none;
+  }
+  .confirm-card.show { display: block; }
+  .confirm-title {
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin: 0 0 14px;
+  }
+  .field-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--panel-border);
+  }
+  .field-row:last-of-type { border-bottom: none; }
+  .field-label {
+    font-size: 13px;
+    color: var(--text-dim);
+  }
+  .field-value-wrap {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .field-value {
+    font-family: var(--mono);
+    font-size: 16px;
+    font-weight: 600;
+    background: transparent;
+    border: none;
+    color: var(--text);
+    text-align: right;
+    width: 140px;
+    padding: 4px 2px;
+    border-radius: 6px;
+  }
+  .field-value:focus {
+    outline: none;
+    background: #1c2127;
+  }
+  select.field-value {
+    appearance: none;
+    -webkit-appearance: none;
+    text-align: right;
+    cursor: pointer;
+  }
+  .field-warning {
+    font-size: 11px;
+    color: var(--warn);
+    margin-top: 2px;
+  }
+
+  .btn-row {
+    display: flex;
+    gap: 10px;
+    margin-top: 18px;
+  }
+  .btn {
+    flex: 1;
+    padding: 13px 0;
+    border-radius: 10px;
+    border: none;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .btn-primary {
+    background: var(--accent);
+    color: #06241a;
+  }
+  .btn-primary:active { background: var(--accent-dim); }
+  .btn-secondary {
+    background: transparent;
+    border: 1px solid var(--panel-border);
+    color: var(--text-dim);
+  }
+  .btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .status-msg {
+    margin-top: 16px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    font-size: 14px;
+    display: none;
+  }
+  .status-msg.show { display: block; }
+  .status-msg.success {
+    background: rgba(61, 220, 151, 0.12);
+    color: var(--accent);
+    border: 1px solid rgba(61, 220, 151, 0.3);
+  }
+  .status-msg.error {
+    background: rgba(255, 107, 107, 0.12);
+    color: var(--danger);
+    border: 1px solid rgba(255, 107, 107, 0.3);
+  }
+
+  .settings {
+    margin-top: 36px;
+    border-top: 1px solid var(--panel-border);
+    padding-top: 16px;
+  }
+  .settings summary {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text-dim);
+    cursor: pointer;
+    letter-spacing: 0.04em;
+  }
+  .settings-body {
+    margin-top: 12px;
+  }
+  .settings-body label {
+    display: block;
+    font-size: 12px;
+    color: var(--text-dim);
+    margin-bottom: 6px;
+  }
+  .settings-body input {
+    width: 100%;
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    color: var(--text);
+    padding: 10px 12px;
+    border-radius: 8px;
+    font-family: var(--mono);
+    font-size: 13px;
+    margin-bottom: 10px;
+  }
+  .settings-body button {
+    background: var(--panel-border);
+    color: var(--text);
+    border: none;
+    padding: 9px 14px;
+    border-radius: 8px;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .unsupported {
+    background: rgba(245, 193, 99, 0.12);
+    border: 1px solid rgba(245, 193, 99, 0.3);
+    color: var(--warn);
+    border-radius: 10px;
+    padding: 12px 14px;
+    font-size: 13px;
+    margin-top: 8px;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <p class="eyebrow">Trading Journal · Quick Entry</p>
+    <h1>Log a trade by voice</h1>
+    <p class="sub">Captures ticker, entry price, shares &amp; stop loss only. Everything else stays manual.</p>
+  </header>
+
+  <div class="mic-stage">
+    <button class="mic-btn" id="micBtn" aria-label="Start voice entry">
+      <svg viewBox="0 0 24 24" fill="none">
+        <path class="icon-stroke" d="M12 14a3 3 0 003-3V6a3 3 0 10-6 0v5a3 3 0 003 3z" stroke-width="1.6"/>
+        <path class="icon-stroke" d="M19 11a7 7 0 01-14 0M12 18v3" stroke-width="1.6" stroke-linecap="round"/>
+      </svg>
+    </button>
+    <p class="mic-label" id="micLabel">Tap to speak</p>
+  </div>
+
+  <div class="transcript-box" id="transcriptBox"></div>
+  <div id="unsupportedMsg" class="unsupported" style="display:none;">
+    Voice input isn't supported in this browser. Try Chrome or Safari on your phone, or type your trade in the box above using your keyboard's dictation key.
+  </div>
+
+  <div class="confirm-card" id="confirmCard">
+    <p class="confirm-title">Confirm before saving</p>
+
+    <div class="field-row">
+      <span class="field-label">Side</span>
+      <div class="field-value-wrap">
+        <select class="field-value" id="fSide">
+          <option value="Buy">Buy</option>
+          <option value="Sell">Sell</option>
+        </select>
+      </div>
+    </div>
+    <div class="field-row">
+      <span class="field-label">Ticker</span>
+      <input class="field-value" id="fTicker" type="text" inputmode="text" autocapitalize="characters" />
+    </div>
+    <div class="field-row">
+      <span class="field-label">Shares</span>
+      <input class="field-value" id="fQty" type="number" inputmode="decimal" />
+    </div>
+    <div class="field-row">
+      <span class="field-label">Entry price</span>
+      <input class="field-value" id="fEntry" type="number" inputmode="decimal" step="0.01" />
+    </div>
+    <div class="field-row">
+      <span class="field-label">Stop loss</span>
+      <input class="field-value" id="fStop" type="number" inputmode="decimal" step="0.01" />
+    </div>
+    <div class="field-row">
+      <span class="field-label">Date</span>
+      <input class="field-value" id="fDate" type="date" />
+    </div>
+
+    <div id="fieldWarning" class="field-warning" style="display:none;"></div>
+
+    <div class="btn-row">
+      <button class="btn btn-secondary" id="cancelBtn">Discard</button>
+      <button class="btn btn-primary" id="confirmBtn">Save to journal</button>
+    </div>
+  </div>
+
+  <div class="status-msg" id="statusMsg"></div>
+
+  <details class="settings">
+    <summary>Setup &amp; connection</summary>
+    <div class="settings-body">
+      <label for="endpointInput">Apps Script web app URL</label>
+      <input type="text" id="endpointInput" placeholder="https://script.google.com/macros/s/XXXXX/exec" />
+      <button id="saveEndpointBtn">Save</button>
+    </div>
+  </details>
+</div>
+
+<script>
+(function () {
+  const micBtn = document.getElementById('micBtn');
+  const micLabel = document.getElementById('micLabel');
+  const transcriptBox = document.getElementById('transcriptBox');
+  const unsupportedMsg = document.getElementById('unsupportedMsg');
+  const confirmCard = document.getElementById('confirmCard');
+  const statusMsg = document.getElementById('statusMsg');
+  const fieldWarning = document.getElementById('fieldWarning');
+
+  const fSide = document.getElementById('fSide');
+  const fTicker = document.getElementById('fTicker');
+  const fQty = document.getElementById('fQty');
+  const fEntry = document.getElementById('fEntry');
+  const fStop = document.getElementById('fStop');
+  const fDate = document.getElementById('fDate');
+
+  const cancelBtn = document.getElementById('cancelBtn');
+  const confirmBtn = document.getElementById('confirmBtn');
+
+  const endpointInput = document.getElementById('endpointInput');
+  const saveEndpointBtn = document.getElementById('saveEndpointBtn');
+
+  const STORAGE_KEY = 'quickTradeEndpoint';
+  let savedEndpoint = '';
+  try { savedEndpoint = window.localStorage.getItem(STORAGE_KEY) || ''; } catch (e) {}
+  if (savedEndpoint) endpointInput.value = savedEndpoint;
+
+  saveEndpointBtn.addEventListener('click', function () {
+    const val = endpointInput.value.trim();
+    try { window.localStorage.setItem(STORAGE_KEY, val); } catch (e) {}
+    showStatus('success', 'Endpoint saved.');
+  });
+
+  function todayISO() {
+    const d = new Date();
+    const tz = d.getTimezoneOffset();
+    const local = new Date(d.getTime() - tz * 60000);
+    return local.toISOString().slice(0, 10);
+  }
+
+  // ---------- Speech recognition ----------
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let recognition = null;
+  let listening = false;
+
+  if (!SpeechRecognition) {
+    unsupportedMsg.style.display = 'block';
+    micBtn.disabled = true;
+  } else {
+    recognition = new SpeechRecognition();
+    recognition.lang = 'en-US';
+    recognition.interimResults = true;
+    recognition.maxAlternatives = 1;
+
+    recognition.onstart = function () {
+      listening = true;
+      micBtn.classList.add('listening');
+      micLabel.textContent = 'Listening…';
+      micLabel.classList.add('active');
+    };
+
+    recognition.onerror = function (event) {
+      listening = false;
+      micBtn.classList.remove('listening');
+      micLabel.classList.remove('active');
+      if (event.error === 'no-speech') {
+        micLabel.textContent = 'Didn\u2019t catch that — tap to try again';
+      } else if (event.error === 'not-allowed' || event.error === 'permission-denied') {
+        micLabel.textContent = 'Microphone access denied';
+      } else {
+        micLabel.textContent = 'Tap to speak';
+      }
+    };
+
+    recognition.onresult = function (event) {
+      let finalTranscript = '';
+      let interimTranscript = '';
+      for (let i = 0; i < event.results.length; i++) {
+        const t = event.results[i][0].transcript;
+        if (event.results[i].isFinal) finalTranscript += t;
+        else interimTranscript += t;
+      }
+      transcriptBox.textContent = finalTranscript || interimTranscript;
+      if (finalTranscript) {
+        parseAndPopulate(finalTranscript);
+      }
+    };
+
+    recognition.onend = function () {
+      listening = false;
+      micBtn.classList.remove('listening');
+      micLabel.classList.remove('active');
+      micLabel.textContent = 'Tap to speak';
+    };
+
+    micBtn.addEventListener('click', function () {
+      if (listening) {
+        recognition.stop();
+        return;
+      }
+      transcriptBox.textContent = '';
+      hideStatus();
+      try {
+        recognition.start();
+      } catch (err) {
+        // recognition may already be running; ignore
+      }
+    });
+  }
+
+  // ---------- Parsing ----------
+  // Expected pattern: "Buy 25 AAPL at 102.56, stop 101.50"
+  // Also tolerant of: "Sell 10 shares of TSLA at 245.30 stop loss 240"
+  function parseAndPopulate(text) {
+    const cleaned = text.trim();
+    const lower = cleaned.toLowerCase();
+
+    let side = 'Buy';
+    if (/\bsell\b|\bshort\b/.test(lower)) side = 'Sell';
+    else if (/\bbuy\b|\blong\b/.test(lower)) side = 'Buy';
+
+    // Qty: first standalone number after buy/sell
+    const qtyMatch = cleaned.match(/\b(?:buy|sell|long|short)\b\D*?(\d+(?:\.\d+)?)/i);
+    const qty = qtyMatch ? qtyMatch[1] : '';
+
+    // Ticker: a token of 1-5 uppercase letters, not a known unit word
+    const ignoreWords = new Set(['AT', 'STOP', 'LOSS', 'SHARES', 'OF', 'BUY', 'SELL', 'LONG', 'SHORT']);
+    const tickerCandidates = cleaned.match(/\b[A-Za-z]{1,5}\b/g) || [];
+    let ticker = '';
+    for (const cand of tickerCandidates) {
+      const upper = cand.toUpperCase();
+      if (ignoreWords.has(upper)) continue;
+      if (cand === cand.toUpperCase() && cand.length <= 5) {
+        ticker = upper;
+        break;
+      }
+    }
+    // Fallback: if speech-to-text didn't preserve casing, take the word
+    // immediately after the quantity as the likely ticker.
+    if (!ticker && qtyMatch) {
+      const afterQty = cleaned.slice(cleaned.indexOf(qtyMatch[1]) + qtyMatch[1].length).trim();
+      const wordMatch = afterQty.match(/^[, ]*\b(?:shares?\s+(?:of\s+)?)?([A-Za-z]{1,5})\b/i);
+      if (wordMatch) ticker = wordMatch[1].toUpperCase();
+    }
+
+    // Entry price: number following "at"
+    const entryMatch = cleaned.match(/\bat\b\D*?(\d+(?:\.\d+)?)/i);
+    const entryPrice = entryMatch ? entryMatch[1] : '';
+
+    // Stop loss: number following "stop"
+    const stopMatch = cleaned.match(/\bstop(?:\s*loss)?\b\D*?(\d+(?:\.\d+)?)/i);
+    const stopLoss = stopMatch ? stopMatch[1] : '';
+
+    fSide.value = side;
+    fTicker.value = ticker;
+    fQty.value = qty;
+    fEntry.value = entryPrice;
+    fStop.value = stopLoss;
+    fDate.value = todayISO();
+
+    validateFields();
+    confirmCard.classList.add('show');
+  }
+
+  function validateFields() {
+    const missing = [];
+    if (!fTicker.value) missing.push('ticker');
+    if (!fQty.value) missing.push('shares');
+    if (!fEntry.value) missing.push('entry price');
+    if (!fStop.value) missing.push('stop loss');
+
+    if (missing.length) {
+      fieldWarning.style.display = 'block';
+      fieldWarning.textContent = 'Couldn\u2019t catch: ' + missing.join(', ') + '. Check and fill in manually.';
+    } else {
+      fieldWarning.style.display = 'none';
+    }
+  }
+
+  [fTicker, fQty, fEntry, fStop].forEach(function (el) {
+    el.addEventListener('input', validateFields);
+  });
+
+  // ---------- Confirm / cancel ----------
+  cancelBtn.addEventListener('click', function () {
+    confirmCard.classList.remove('show');
+    transcriptBox.textContent = '';
+    hideStatus();
+  });
+
+  confirmBtn.addEventListener('click', async function () {
+    const endpoint = (window.localStorage.getItem(STORAGE_KEY) || endpointInput.value || '').trim();
+    if (!endpoint) {
+      showStatus('error', 'Set your Apps Script web app URL under "Setup & connection" first.');
+      return;
+    }
+    if (!fTicker.value || !fQty.value || !fEntry.value || !fStop.value) {
+      showStatus('error', 'Fill in ticker, shares, entry price, and stop loss before saving.');
+      return;
+    }
+
+    confirmBtn.disabled = true;
+    confirmBtn.textContent = 'Saving…';
+
+    const payload = {
+      side: fSide.value,
+      ticker: fTicker.value.toUpperCase(),
+      qty: fQty.value,
+      entryPrice: fEntry.value,
+      stopLoss: fStop.value,
+      entryDate: fDate.value
+    };
+
+    try {
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (data.success) {
+        showStatus('success', 'Saved trade #' + data.tradeNo + ' (' + payload.ticker + ') to WS-RRSP.');
+        confirmCard.classList.remove('show');
+        transcriptBox.textContent = '';
+      } else {
+        showStatus('error', 'Couldn\u2019t save: ' + (data.error || 'unknown error'));
+      }
+    } catch (err) {
+      showStatus('error', 'Network error — check your connection and the endpoint URL.');
+    } finally {
+      confirmBtn.disabled = false;
+      confirmBtn.textContent = 'Save to journal';
+    }
+  });
+
+  function showStatus(type, msg) {
+    statusMsg.className = 'status-msg show ' + type;
+    statusMsg.textContent = msg;
+  }
+  function hideStatus() {
+    statusMsg.className = 'status-msg';
+    statusMsg.textContent = '';
+  }
+})();
+</script>
+</body>
+</html>
